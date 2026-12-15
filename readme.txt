@@ -15,8 +15,8 @@ Integrate your Instagram account with WordPress and display Instagram Reels and 
 **9heaven-instagram feed** connects your Instagram account to WordPress via the official Instagram Graph API (`graph.instagram.com`) and displays your Reels and Posts in smooth, responsive carousels.
 
 = Key Features =
-* **Easy Instagram Account Integration**: Connect via one-click Instagram Login OAuth (App ID + App Secret) or by pasting an Instagram User Access Token.
-* **Automatic Token Refresh**: Keeps your 60-day long-lived token fresh automatically via WP-Cron.
+* **Easy Instagram Account Integration**: Connect through **Facebook Login** (automatically discovers your Instagram Business/Creator accounts linked to Facebook Pages with a non-expiring Page token), direct **Instagram Login OAuth**, or an **Access Token**.
+* **Automatic Token Refresh**: Keeps 60-day Instagram tokens fresh automatically via WP-Cron (Facebook Page tokens do not expire).
 * **Separate Reels-Only & Posts-Only Options**:
   * Dedicated **Elementor Widgets**: **9heaven Instagram Reels Carousel** and **9heaven Instagram Posts Carousel** with full Content & Style controls.
   * Dedicated **Reels Carousel** settings tab, `[9heaven_instagram_reels]` shortcode, and **9heaven Instagram Reels Carousel** Gutenberg block.

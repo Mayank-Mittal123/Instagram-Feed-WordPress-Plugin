@@ -33,17 +33,19 @@ A lightweight, zero-dependency WordPress plugin to integrate your Instagram acco
 
 ## Connecting Your Instagram Account
 
-Instagram requires a **Professional (Business or Creator)** Instagram account connected through Meta's official **Instagram API with Instagram Login** (OAuth):
+You can connect your Instagram Business or Creator account using any of 3 supported methods under **9heaven Instagram → Account Connection**:
 
-1. Create a free app at [Meta for Developers](https://developers.facebook.com/apps/) and add the **Instagram** product (**API setup with Instagram login**).
-2. **Method 1 — Login with Instagram Account (Recommended)**:
-   - Copy the **Valid OAuth Redirect URI** shown in **9heaven Instagram → Account Connection → Method 1** and paste it into your Meta App's OAuth Redirect URIs.
-   - Enter your **Instagram App ID** and **Instagram App Secret** and click **Save App Credentials**.
-   - Click **Login with Instagram Account** and sign in with your Instagram username & password on Instagram's official login screen.
-3. **Method 2 — Quick Connect with Access Token**:
-   - Under *Generate access tokens* in your Meta App, click **Generate token** for your Instagram account, paste it into **Method 2**, and click **Verify & Connect Account**.
+1. **Method 1 — Connect Instagram through Facebook (Recommended, like major plugins)**:
+   - Make sure your Instagram account is a **Business or Creator** account linked to a **Facebook Page**.
+   - In [Meta for Developers](https://developers.facebook.com/apps/), open your App, add **Facebook Login**, and paste the **Facebook Valid OAuth Redirect URI** shown in Method 1.
+   - Enter your **Facebook App ID** and **Facebook App Secret**, click **Save Facebook App**, and click **Continue with Facebook**.
+   - Log in with Facebook and select your Instagram Business account (auto-connects if you have one, or displays an account picker if you manage multiple pages). Generates a long-lived Page token that does not expire.
+2. **Method 2 — Direct Instagram Login (OAuth)**:
+   - Connect directly without a Facebook Page using **Instagram API with Instagram Login** (`graph.instagram.com`).
+3. **Method 3 — Quick Connect with Access Token**:
+   - Paste an Instagram User Access Token generated from the Meta App Dashboard.
 
-> **Security Note:** Instagram does not allow third-party plugins to collect or store raw Instagram passwords directly. Using Official Instagram Login (OAuth) lets you sign in securely with your Instagram credentials on `instagram.com`, and the plugin automatically refreshes your 60-day token in the background.
+> **Security Note:** Passwords are entered only on Facebook/Instagram's official OAuth login screens and are never stored in WordPress.
 
 ## Usage
 

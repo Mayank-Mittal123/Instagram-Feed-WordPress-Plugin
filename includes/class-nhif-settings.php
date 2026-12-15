@@ -22,16 +22,21 @@ class NHIF_Settings {
 	 */
 	public static function get_account_defaults() {
 		return array(
-			'app_id'           => '',
-			'app_secret'       => '',
-			'access_token'     => '',
-			'user_id'          => '',
-			'username'         => '',
-			'account_type'     => '',
-			'media_count'      => 0,
-			'token_expires_at' => 0,
-			'cache_duration'   => 3600, // 1 hour in seconds.
-			'connected_at'     => 0,
+			'connection_method'   => 'facebook', // 'facebook' or 'instagram'.
+			'fb_app_id'           => '',
+			'fb_app_secret'       => '',
+			'fb_page_name'        => '',
+			'app_id'              => '',
+			'app_secret'          => '',
+			'access_token'        => '',
+			'user_id'             => '',
+			'username'            => '',
+			'profile_picture_url' => '',
+			'account_type'        => '',
+			'media_count'         => 0,
+			'token_expires_at'    => 0,
+			'cache_duration'      => 3600, // 1 hour in seconds.
+			'connected_at'        => 0,
 		);
 	}
 
@@ -156,17 +161,26 @@ class NHIF_Settings {
 			$cache_duration = 300; // Minimum 5 minutes.
 		}
 
+		$method = isset( $input['connection_method'] ) && in_array( $input['connection_method'], array( 'facebook', 'instagram' ), true )
+			? $input['connection_method']
+			: $current['connection_method'];
+
 		return array(
-			'app_id'           => isset( $input['app_id'] ) ? sanitize_text_field( trim( $input['app_id'] ) ) : $current['app_id'],
-			'app_secret'       => isset( $input['app_secret'] ) ? sanitize_text_field( trim( $input['app_secret'] ) ) : $current['app_secret'],
-			'access_token'     => isset( $input['access_token'] ) ? sanitize_text_field( trim( $input['access_token'] ) ) : $current['access_token'],
-			'user_id'          => isset( $input['user_id'] ) ? sanitize_text_field( $input['user_id'] ) : $current['user_id'],
-			'username'         => isset( $input['username'] ) ? sanitize_text_field( $input['username'] ) : $current['username'],
-			'account_type'     => isset( $input['account_type'] ) ? sanitize_text_field( $input['account_type'] ) : $current['account_type'],
-			'media_count'      => isset( $input['media_count'] ) ? absint( $input['media_count'] ) : $current['media_count'],
-			'token_expires_at' => isset( $input['token_expires_at'] ) ? absint( $input['token_expires_at'] ) : $current['token_expires_at'],
-			'cache_duration'   => $cache_duration,
-			'connected_at'     => isset( $input['connected_at'] ) ? absint( $input['connected_at'] ) : $defaults['connected_at'],
+			'connection_method'   => $method,
+			'fb_app_id'           => isset( $input['fb_app_id'] ) ? sanitize_text_field( trim( $input['fb_app_id'] ) ) : $current['fb_app_id'],
+			'fb_app_secret'       => isset( $input['fb_app_secret'] ) ? sanitize_text_field( trim( $input['fb_app_secret'] ) ) : $current['fb_app_secret'],
+			'fb_page_name'        => isset( $input['fb_page_name'] ) ? sanitize_text_field( $input['fb_page_name'] ) : $current['fb_page_name'],
+			'app_id'              => isset( $input['app_id'] ) ? sanitize_text_field( trim( $input['app_id'] ) ) : $current['app_id'],
+			'app_secret'          => isset( $input['app_secret'] ) ? sanitize_text_field( trim( $input['app_secret'] ) ) : $current['app_secret'],
+			'access_token'        => isset( $input['access_token'] ) ? sanitize_text_field( trim( $input['access_token'] ) ) : $current['access_token'],
+			'user_id'             => isset( $input['user_id'] ) ? sanitize_text_field( $input['user_id'] ) : $current['user_id'],
+			'username'            => isset( $input['username'] ) ? sanitize_text_field( $input['username'] ) : $current['username'],
+			'profile_picture_url' => isset( $input['profile_picture_url'] ) ? esc_url_raw( $input['profile_picture_url'] ) : $current['profile_picture_url'],
+			'account_type'        => isset( $input['account_type'] ) ? sanitize_text_field( $input['account_type'] ) : $current['account_type'],
+			'media_count'         => isset( $input['media_count'] ) ? absint( $input['media_count'] ) : $current['media_count'],
+			'token_expires_at'    => isset( $input['token_expires_at'] ) ? absint( $input['token_expires_at'] ) : $current['token_expires_at'],
+			'cache_duration'      => $cache_duration,
+			'connected_at'        => isset( $input['connected_at'] ) ? absint( $input['connected_at'] ) : $defaults['connected_at'],
 		);
 	}
 

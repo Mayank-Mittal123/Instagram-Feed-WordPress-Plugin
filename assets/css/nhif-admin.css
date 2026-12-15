@@ -253,6 +253,72 @@
 	margin-bottom: 4px;
 }
 
+.nhif-fb-btn {
+	display: inline-flex !important;
+	align-items: center;
+	gap: 8px;
+	margin-left: 8px !important;
+	background: #1877f2 !important;
+	border-color: #166fe5 !important;
+	color: #ffffff !important;
+	font-weight: 600;
+}
+
+.nhif-fb-btn:hover {
+	background: #166fe5 !important;
+}
+
+.nhif-account-picker {
+	border-left: 4px solid #1877f2;
+}
+
+.nhif-picker-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+	gap: 14px;
+	margin-top: 14px;
+}
+
+.nhif-picker-item {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 12px 14px;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	background: #f9fafb;
+}
+
+.nhif-picker-meta {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	min-width: 0;
+}
+
+.nhif-picker-avatar {
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	object-fit: cover;
+	flex-shrink: 0;
+}
+
+.nhif-picker-meta strong {
+	display: block;
+	font-size: 14px;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.nhif-picker-meta small {
+	display: block;
+	color: #50575e;
+	font-size: 12px;
+}
+
 @media (max-width: 960px) {
 	.nhif-grid-2,
 	.nhif-grid-3 {
