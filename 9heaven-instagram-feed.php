@@ -28,6 +28,7 @@ require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-api.php';
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-renderer.php';
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-shortcodes.php';
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-blocks.php';
+require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-elementor.php';
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-admin.php';
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-plugin.php';
 

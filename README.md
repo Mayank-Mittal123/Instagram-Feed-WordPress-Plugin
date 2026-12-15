@@ -33,13 +33,27 @@ A lightweight, zero-dependency WordPress plugin to integrate your Instagram acco
 
 ## Connecting Your Instagram Account
 
-Instagram requires a **Professional (Business or Creator)** Instagram account connected through a Meta Developer App using **Instagram API with Instagram Login**:
+Instagram requires a **Professional (Business or Creator)** Instagram account connected through Meta's official **Instagram API with Instagram Login** (OAuth):
 
-1. Create an app at [Meta for Developers](https://developers.facebook.com/apps/) and add the **Instagram** product (**API setup with Instagram login**).
-2. **Quick Connect**: Under *Generate access tokens*, click **Generate token** for your Instagram account, copy the token, paste it into **9heaven Instagram → Account Connection → Method 1**, and click **Verify & Connect Account**.
-3. **Or OAuth Connect**: Copy the **Valid OAuth Redirect URI** shown in **Method 2**, add it to your Meta App's OAuth Redirect URIs, save your **Instagram App ID** and **Instagram App Secret**, and click **Connect with Instagram**.
+1. Create a free app at [Meta for Developers](https://developers.facebook.com/apps/) and add the **Instagram** product (**API setup with Instagram login**).
+2. **Method 1 — Login with Instagram Account (Recommended)**:
+   - Copy the **Valid OAuth Redirect URI** shown in **9heaven Instagram → Account Connection → Method 1** and paste it into your Meta App's OAuth Redirect URIs.
+   - Enter your **Instagram App ID** and **Instagram App Secret** and click **Save App Credentials**.
+   - Click **Login with Instagram Account** and sign in with your Instagram username & password on Instagram's official login screen.
+3. **Method 2 — Quick Connect with Access Token**:
+   - Under *Generate access tokens* in your Meta App, click **Generate token** for your Instagram account, paste it into **Method 2**, and click **Verify & Connect Account**.
+
+> **Security Note:** Instagram does not allow third-party plugins to collect or store raw Instagram passwords directly. Using Official Instagram Login (OAuth) lets you sign in securely with your Instagram credentials on `instagram.com`, and the plugin automatically refreshes your 60-day token in the background.
 
 ## Usage
+
+### Elementor Widgets (Native Support)
+
+Open any page or post in **Elementor**, search for **`9heaven`** (or open the **9heaven Instagram** widget category), and drag & drop:
+- **9heaven Instagram Reels Carousel** *(Reels Only)*
+- **9heaven Instagram Posts Carousel** *(Posts Only)*
+
+Both widgets include dedicated **Content** (header, item limit, aspect ratio, slides per device, autoplay, loop, arrows, dots, captions, lightbox, hover preview) and **Style** (title color, accent color, card border radius) controls with live Elementor preview.
 
 ### Separate Shortcodes
 

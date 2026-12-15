@@ -564,40 +564,19 @@ class NHIF_Admin {
 		<?php endif; ?>
 
 		<div class="nhif-grid-2">
-			<!-- Method 1: Quick Connect with Access Token -->
+			<!-- Method 1: Login with Instagram Account Credentials (Official OAuth) -->
 			<div class="nhif-card">
-				<h2><?php esc_html_e( 'Method 1: Quick Connect with Access Token', '9heaven-instagram-feed' ); ?></h2>
+				<h2><?php esc_html_e( 'Method 1: Login with Instagram Account (Recommended)', '9heaven-instagram-feed' ); ?></h2>
 				<p class="description">
-					<?php esc_html_e( 'Generate an Instagram User Access Token from your Meta Developer App (Instagram -> API setup with Instagram login -> Generate token) and paste it below.', '9heaven-instagram-feed' ); ?>
+					<?php esc_html_e( 'Sign in securely using your Instagram account credentials on Instagram\'s official login screen via OAuth. For account safety and Meta policy compliance, passwords are entered only on instagram.com and never stored in WordPress.', '9heaven-instagram-feed' ); ?>
 				</p>
-				<form method="post">
-					<?php wp_nonce_field( 'nhif_save_token_nonce' ); ?>
-					<input type="hidden" name="nhif_action" value="save_token" />
-					<table class="form-table">
-						<tr>
-							<th scope="row"><label for="nhif_access_token"><?php esc_html_e( 'Instagram Access Token', '9heaven-instagram-feed' ); ?></label></th>
-							<td>
-								<input type="password" id="nhif_access_token" name="nhif_access_token" class="large-text" value="<?php echo esc_attr( $account['access_token'] ); ?>" placeholder="IGAA..." autocomplete="off" />
-								<p class="description"><?php esc_html_e( 'Your token is stored securely in WordPress options and refreshed automatically before expiry.', '9heaven-instagram-feed' ); ?></p>
-							</td>
-						</tr>
-						<tr>
-							<th scope="row"><label for="nhif_cache_duration_1"><?php esc_html_e( 'Cache Duration', '9heaven-instagram-feed' ); ?></label></th>
-							<td>
-								<?php self::render_cache_select( 'nhif_cache_duration_1', $account['cache_duration'] ); ?>
-							</td>
-						</tr>
-					</table>
-					<?php submit_button( __( 'Verify & Connect Account', '9heaven-instagram-feed' ) ); ?>
-				</form>
-			</div>
 
-			<!-- Method 2: Connect via Instagram OAuth -->
-			<div class="nhif-card">
-				<h2><?php esc_html_e( 'Method 2: Connect via Instagram OAuth', '9heaven-instagram-feed' ); ?></h2>
-				<p class="description">
-					<?php esc_html_e( 'Use your Meta App ID & App Secret for one-click Instagram Login OAuth. Add the OAuth Redirect URI below to your Meta App settings.', '9heaven-instagram-feed' ); ?>
-				</p>
+				<ol class="nhif-steps-list">
+					<li><?php esc_html_e( 'Create a free app at developers.facebook.com and add the Instagram product ("API setup with Instagram login").', '9heaven-instagram-feed' ); ?></li>
+					<li><?php esc_html_e( 'Copy the OAuth Redirect URI below and paste it into your Meta App\'s OAuth Redirect URIs.', '9heaven-instagram-feed' ); ?></li>
+					<li><?php esc_html_e( 'Enter your Instagram App ID & App Secret below and click "Save App Credentials".', '9heaven-instagram-feed' ); ?></li>
+					<li><?php esc_html_e( 'Click "Login with Instagram Account" and sign in with your Instagram username & password.', '9heaven-instagram-feed' ); ?></li>
+				</ol>
 
 				<div class="nhif-copy-box">
 					<label><?php esc_html_e( 'Valid OAuth Redirect URI:', '9heaven-instagram-feed' ); ?></label>
@@ -619,16 +598,48 @@ class NHIF_Admin {
 							<th scope="row"><label for="nhif_app_secret"><?php esc_html_e( 'Instagram App Secret', '9heaven-instagram-feed' ); ?></label></th>
 							<td><input type="password" id="nhif_app_secret" name="nhif_app_secret" class="regular-text" value="<?php echo esc_attr( $account['app_secret'] ); ?>" autocomplete="off" /></td>
 						</tr>
+						<tr>
+							<th scope="row"><label for="nhif_cache_duration_oauth"><?php esc_html_e( 'Cache Duration', '9heaven-instagram-feed' ); ?></label></th>
+							<td><?php self::render_cache_select( 'nhif_cache_duration_oauth', $account['cache_duration'] ); ?></td>
+						</tr>
 					</table>
 					<p class="submit">
 						<button type="submit" class="button button-secondary"><?php esc_html_e( 'Save App Credentials', '9heaven-instagram-feed' ); ?></button>
 						<?php if ( ! empty( $oauth_url ) && ! empty( $account['app_secret'] ) ) : ?>
 							<a href="<?php echo esc_url( $oauth_url ); ?>" class="button button-primary nhif-oauth-btn">
 								<span class="dashicons dashicons-instagram"></span>
-								<?php esc_html_e( 'Connect with Instagram', '9heaven-instagram-feed' ); ?>
+								<?php esc_html_e( 'Login with Instagram Account', '9heaven-instagram-feed' ); ?>
 							</a>
 						<?php endif; ?>
 					</p>
+				</form>
+			</div>
+
+			<!-- Method 2: Quick Connect with Access Token -->
+			<div class="nhif-card">
+				<h2><?php esc_html_e( 'Method 2: Quick Connect with Access Token', '9heaven-instagram-feed' ); ?></h2>
+				<p class="description">
+					<?php esc_html_e( 'Already generated an Instagram User Access Token in your Meta Developer App (Instagram -> API setup with Instagram login -> Generate token)? Paste it below to connect immediately.', '9heaven-instagram-feed' ); ?>
+				</p>
+				<form method="post">
+					<?php wp_nonce_field( 'nhif_save_token_nonce' ); ?>
+					<input type="hidden" name="nhif_action" value="save_token" />
+					<table class="form-table">
+						<tr>
+							<th scope="row"><label for="nhif_access_token"><?php esc_html_e( 'Instagram Access Token', '9heaven-instagram-feed' ); ?></label></th>
+							<td>
+								<input type="password" id="nhif_access_token" name="nhif_access_token" class="large-text" value="<?php echo esc_attr( $account['access_token'] ); ?>" placeholder="IGAA..." autocomplete="off" />
+								<p class="description"><?php esc_html_e( 'Your token is stored securely in WordPress options and refreshed automatically before expiry.', '9heaven-instagram-feed' ); ?></p>
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="nhif_cache_duration_1"><?php esc_html_e( 'Cache Duration', '9heaven-instagram-feed' ); ?></label></th>
+							<td>
+								<?php self::render_cache_select( 'nhif_cache_duration_1', $account['cache_duration'] ); ?>
+							</td>
+						</tr>
+					</table>
+					<?php submit_button( __( 'Verify & Connect Account', '9heaven-instagram-feed' ) ); ?>
 				</form>
 			</div>
 		</div>
@@ -831,11 +842,24 @@ class NHIF_Admin {
 			<?php endforeach; ?>
 		</div>
 
-		<div class="nhif-card">
-			<h2><?php esc_html_e( 'Gutenberg Blocks (Block Editor)', '9heaven-instagram-feed' ); ?></h2>
-			<p class="description">
-				<?php esc_html_e( 'In the WordPress Block Editor, search for "9heaven" to insert either the dedicated "9heaven Instagram Reels Carousel" block (Reels only) or the "9heaven Instagram Posts Carousel" block (Posts only).', '9heaven-instagram-feed' ); ?>
-			</p>
+		<div class="nhif-grid-2">
+			<div class="nhif-card">
+				<h2><?php esc_html_e( 'Elementor Page Builder Widgets', '9heaven-instagram-feed' ); ?></h2>
+				<p class="description">
+					<?php esc_html_e( 'Open any page in Elementor and search for "9heaven" (or open the "9heaven Instagram" widget category) to drag and drop:', '9heaven-instagram-feed' ); ?>
+				</p>
+				<ul class="nhif-steps-list">
+					<li><strong><?php esc_html_e( '9heaven Instagram Reels Carousel', '9heaven-instagram-feed' ); ?></strong> — <?php esc_html_e( 'Displays Instagram Reels only with full responsive, autoplay, and style controls.', '9heaven-instagram-feed' ); ?></li>
+					<li><strong><?php esc_html_e( '9heaven Instagram Posts Carousel', '9heaven-instagram-feed' ); ?></strong> — <?php esc_html_e( 'Displays Instagram Posts only (photos & carousel albums) with full Elementor controls.', '9heaven-instagram-feed' ); ?></li>
+				</ul>
+			</div>
+
+			<div class="nhif-card">
+				<h2><?php esc_html_e( 'Gutenberg Blocks (Block Editor)', '9heaven-instagram-feed' ); ?></h2>
+				<p class="description">
+					<?php esc_html_e( 'In the WordPress Block Editor, search for "9heaven" to insert either the dedicated "9heaven Instagram Reels Carousel" block (Reels only) or the "9heaven Instagram Posts Carousel" block (Posts only).', '9heaven-instagram-feed' ); ?>
+				</p>
+			</div>
 		</div>
 
 		<?php if ( NHIF_Settings::is_connected() ) : ?>

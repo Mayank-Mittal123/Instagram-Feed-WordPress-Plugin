@@ -242,6 +242,17 @@
 	word-break: break-all;
 }
 
+.nhif-steps-list {
+	margin: 10px 0 14px 18px;
+	color: #3c434a;
+	font-size: 13px;
+	line-height: 1.6;
+}
+
+.nhif-steps-list li {
+	margin-bottom: 4px;
+}
+
 @media (max-width: 960px) {
 	.nhif-grid-2,
 	.nhif-grid-3 {

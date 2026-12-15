@@ -42,6 +42,7 @@ class NHIF_Plugin {
 
 		NHIF_Shortcodes::init();
 		NHIF_Blocks::init();
+		NHIF_Elementor::init();
 
 		if ( is_admin() ) {
 			NHIF_Admin::init();

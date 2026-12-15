@@ -454,5 +454,24 @@
 		initAll();
 	}
 
+	// Re-initialize carousels inside Elementor live editor & frontend widgets.
+	function bindElementorHooks() {
+		if (window.elementorFrontend && window.elementorFrontend.hooks) {
+			var handler = function ($scope) {
+				var root = ($scope && $scope[0]) ? $scope[0] : document;
+				root.querySelectorAll('[data-nhif-carousel="1"]').forEach(initCarousel);
+			};
+			window.elementorFrontend.hooks.addAction('frontend/element_ready/nhif_reels_carousel.default', handler);
+			window.elementorFrontend.hooks.addAction('frontend/element_ready/nhif_posts_carousel.default', handler);
+			window.elementorFrontend.hooks.addAction('frontend/element_ready/shortcode.default', handler);
+		}
+	}
+
+	if (window.jQuery) {
+		window.jQuery(window).on('elementor/frontend/init', bindElementorHooks);
+	} else {
+		window.addEventListener('elementor/frontend/init', bindElementorHooks);
+	}
+
 	window.nhifInitCarousels = initAll;
 })();
