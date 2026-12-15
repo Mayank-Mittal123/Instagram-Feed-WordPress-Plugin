@@ -1,0 +1,250 @@
+.nhif-admin-wrap {
+	max-width: 1180px;
+	margin-top: 16px;
+}
+
+.nhif-admin-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+	background: #ffffff;
+	border: 1px solid #dcdcde;
+	border-radius: 10px;
+	padding: 20px 24px;
+	margin-bottom: 18px;
+}
+
+.nhif-admin-brand {
+	display: flex;
+	align-items: center;
+	gap: 14px;
+}
+
+.nhif-brand-icon {
+	font-size: 36px;
+	width: 48px;
+	height: 48px;
+	line-height: 48px;
+	text-align: center;
+	border-radius: 12px;
+	color: #ffffff;
+	background: linear-gradient(135deg, #f58529 0%, #dd2a7b 50%, #8134af 100%);
+}
+
+.nhif-admin-header h1 {
+	margin: 0;
+	padding: 0;
+	font-size: 22px;
+	font-weight: 700;
+}
+
+.nhif-subtitle {
+	margin: 4px 0 0;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.nhif-status-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 6px 14px;
+	border-radius: 999px;
+	font-weight: 600;
+	font-size: 13px;
+}
+
+.nhif-status-pill .nhif-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+}
+
+.nhif-status-pill.is-connected {
+	background: #edfaef;
+	color: #006b2b;
+	border: 1px solid #b8e6bf;
+}
+
+.nhif-status-pill.is-connected .nhif-dot {
+	background: #00a32a;
+}
+
+.nhif-status-pill.is-disconnected {
+	background: #fcf0f1;
+	color: #8a2424;
+	border: 1px solid #f0c2c6;
+}
+
+.nhif-status-pill.is-disconnected .nhif-dot {
+	background: #d63638;
+}
+
+.nhif-nav-tabs {
+	margin-bottom: 18px;
+}
+
+.nhif-nav-tabs .nav-tab {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-weight: 600;
+}
+
+.nhif-nav-tabs .nav-tab .dashicons {
+	font-size: 16px;
+	width: 16px;
+	height: 16px;
+}
+
+.nhif-card {
+	background: #ffffff;
+	border: 1px solid #dcdcde;
+	border-radius: 10px;
+	padding: 20px 24px;
+	margin-bottom: 18px;
+}
+
+.nhif-card h2 {
+	margin-top: 0;
+	font-size: 17px;
+}
+
+.nhif-connected-card {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+	border-left: 4px solid #00a32a;
+}
+
+.nhif-meta-row {
+	display: flex;
+	gap: 18px;
+	flex-wrap: wrap;
+	color: #50575e;
+	font-size: 13px;
+}
+
+.nhif-connected-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+
+.nhif-grid-2 {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 18px;
+}
+
+.nhif-grid-3 {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 18px;
+}
+
+.nhif-copy-box {
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	padding: 12px 14px;
+	margin: 12px 0;
+}
+
+.nhif-copy-box label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 6px;
+	font-size: 12px;
+	color: #2c3338;
+}
+
+.nhif-copy-row {
+	display: flex;
+	gap: 8px;
+	align-items: center;
+}
+
+.nhif-copy-row input {
+	flex: 1;
+	min-width: 0;
+}
+
+.nhif-oauth-btn {
+	display: inline-flex !important;
+	align-items: center;
+	gap: 6px;
+	margin-left: 8px !important;
+	background: linear-gradient(135deg, #dd2a7b 0%, #8134af 100%) !important;
+	border-color: #8134af !important;
+}
+
+.nhif-card-header-split {
+	display: flex;
+	align-items: flex-start;
+	justify-content: space-between;
+	gap: 16px;
+	flex-wrap: wrap;
+	border-bottom: 1px solid #f0f0f1;
+	padding-bottom: 14px;
+	margin-bottom: 10px;
+}
+
+.nhif-shortcode-pill {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	background: #f6f7f7;
+	border: 1px solid #dcdcde;
+	border-radius: 8px;
+	padding: 6px 10px;
+}
+
+.nhif-inline-fields {
+	display: flex;
+	gap: 14px;
+	flex-wrap: wrap;
+	align-items: center;
+}
+
+.nhif-checkbox-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.nhif-sc-card .nhif-badge {
+	display: inline-block;
+	font-size: 11px;
+	font-weight: 700;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	padding: 3px 8px;
+	border-radius: 999px;
+	background: #f3e8ff;
+	color: #6b21a8;
+	margin-bottom: 8px;
+}
+
+.nhif-sc-card h3 {
+	margin: 0 0 6px;
+}
+
+.nhif-sc-example {
+	font-size: 12px;
+	color: #50575e;
+	margin-top: 10px;
+	word-break: break-all;
+}
+
+@media (max-width: 960px) {
+	.nhif-grid-2,
+	.nhif-grid-3 {
+		grid-template-columns: 1fr;
+	}
+}
