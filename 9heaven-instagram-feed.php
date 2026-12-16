@@ -23,7 +23,7 @@ define( 'NHIF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NHIF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'NHIF_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
 if ( ! defined( 'NHIF_DEFAULT_RELAY_URL' ) ) {
-	define( 'NHIF_DEFAULT_RELAY_URL', '' );
+	define( 'NHIF_DEFAULT_RELAY_URL', 'https://nhif-instagram-oauth-relay.9heaven-auth.workers.dev' );
 }
 
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-settings.php';
