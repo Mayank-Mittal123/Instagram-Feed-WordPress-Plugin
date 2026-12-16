@@ -1,0 +1,12 @@
+{
+  "name": "9heaven-instagram-feed",
+  "version": "1.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "relay:test": "node --test oauth-relay/test/worker.test.mjs",
+    "php:lint": "node scripts/php-lint.mjs",
+    "php:test": "node scripts/php-test.mjs",
+    "zip": "node scripts/build-zip.mjs"
+  }
+}

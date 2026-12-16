@@ -1,108 +1,59 @@
-# 9heaven-instagram feed
+# 9heaven-instagram feed (v1.1.0)
 
-A lightweight, zero-dependency WordPress plugin to integrate your Instagram account and display **Instagram Reels** and **Instagram Posts** in responsive carousels — with **separate options for Reels only and Posts only**.
+A lightweight, zero-dependency WordPress plugin to connect your Instagram Business/Creator account in **1 click** and display Instagram Reels and Instagram Posts in responsive carousels — with native Elementor widgets, Gutenberg blocks, and shortcodes.
 
-## Features
+---
 
-- **Official Instagram API Integration (`graph.instagram.com`)**:
-  - **Method 1 (Quick Connect)**: Paste an Instagram User Access Token generated from the Meta App Dashboard.
-  - **Method 2 (OAuth Login)**: Save your Instagram App ID & App Secret and connect with one click via Instagram Login OAuth.
-  - Automatic 60-day long-lived token refresh via WP-Cron, plus manual Test Connection, Refresh Token, and Clear Cache controls.
-- **Separate Reels-Only and Posts-Only Controls**:
-  - **Reels Carousel Settings Tab** — separate defaults for Reels (default `9:16` vertical cards, hover muted video preview, Reel play badge, video lightbox).
-  - **Posts Carousel Settings Tab** — separate defaults for Posts (default `1:1` square cards, Carousel Album badge, multi-slide album lightbox, excludes Reels).
-  - **Dedicated Shortcodes** for Reels only, Posts only, or combined feeds.
-  - **Dedicated Gutenberg Blocks** for Reels only and Posts only.
-- **Responsive Carousel UX**:
-  - Configurable slides per view for Desktop, Tablet, and Mobile.
-  - Touch swipe, mouse drag, keyboard Left/Right navigation, arrows, pagination dots, loop, and autoplay (pauses on hover).
-  - Interactive Lightbox modal for watching Reels with controls and browsing multi-image Instagram Carousel Albums.
-- **Smart Pagination & Caching**:
-  - Automatically paginates Instagram media when filtering by Reels-only or Posts-only to meet your requested item count.
-  - WordPress transient caching (15 min – 24 hours) for fast page loads.
+## Key Features
 
-## Installation
+- **1-Click Official Meta OAuth Relay (`oauth-relay/`):**
+  - Users click **Continue with Facebook** or **Connect with Instagram** inside WordPress — **no Meta Developer account, no App IDs, and no manual tokens required**.
+  - Powered by a lightweight, stateless Cloudflare Worker in `oauth-relay/` (keeps your Meta App Secret off WordPress sites).
+  - Advanced fallback for custom Meta Developer Apps or manual Access Tokens is preserved under a collapsible panel.
+- **Hardened Reliability & Security:**
+  - **AES-256-CBC secret encryption at rest** in `wp_options` (`autoload = false`) and masked admin password fields.
+  - **Local Thumbnail Cache (`wp-content/uploads/nhif-cache/`):** Prevents broken images when Meta's signed CDN URLs expire.
+  - **Stale-While-Revalidate + Request Locking:** Serves the last cached feed if Meta's API rate-limits or hiccups, so your site never goes blank.
+  - **Automatic 60-day Token Refresh** via WP-Cron (and non-expiring Page tokens via Facebook Login).
+- **Separate Reels-Only and Posts-Only Controls:**
+  - Native **Elementor Widgets** (`9heaven Instagram Reels Carousel` & `9heaven Instagram Posts Carousel`) with styling controls.
+  - Native **Gutenberg Blocks** (`nhif/reels-carousel` & `nhif/posts-carousel`).
+  - Shortcodes: `[9heaven_instagram_reels]`, `[9heaven_instagram_posts]`, `[9heaven_instagram_feed type="reels|posts|all"]`.
+- **Responsive Carousel & Lightbox UX:**
+  - Touch swipe, mouse drag, keyboard navigation, autoplay (pauses on hover), Reel hover video preview, and video / multi-slide album lightbox.
 
-1. Clone or download this repository into your WordPress plugins directory:
+---
+
+## Quick Setup for 1-Click Connect
+
+1. Deploy the Cloudflare Worker in [`oauth-relay/`](oauth-relay/README.md) (`npx wrangler deploy`) and configure your 1 Meta App secrets.
+2. Set `NHIF_DEFAULT_RELAY_URL` in `9heaven-instagram-feed.php` (or paste the Relay URL in **9heaven Instagram → Account Connection**).
+3. Build the distributable WordPress plugin zip:
    ```bash
-   wp-content/plugins/9heaven-instagram-feed/
+   npm run zip
    ```
-   Or zip the repository folder and upload it via **WordPress Admin → Plugins → Add New → Upload Plugin**.
-2. Activate **9heaven-instagram feed** from the **Plugins** screen.
-3. Open **9heaven Instagram** in the WordPress admin sidebar.
+   Upload `dist/9heaven-instagram-feed.zip` in **WordPress Admin → Plugins → Add New → Upload Plugin**.
 
-## Connecting Your Instagram Account
-
-You can connect your Instagram Business or Creator account using any of 3 supported methods under **9heaven Instagram → Account Connection**:
-
-1. **Method 1 — Connect Instagram through Facebook (Recommended, like major plugins)**:
-   - Make sure your Instagram account is a **Business or Creator** account linked to a **Facebook Page**.
-   - In [Meta for Developers](https://developers.facebook.com/apps/), open your App, add **Facebook Login**, and paste the **Facebook Valid OAuth Redirect URI** shown in Method 1.
-   - Enter your **Facebook App ID** and **Facebook App Secret**, click **Save Facebook App**, and click **Continue with Facebook**.
-   - Log in with Facebook and select your Instagram Business account (auto-connects if you have one, or displays an account picker if you manage multiple pages). Generates a long-lived Page token that does not expire.
-2. **Method 2 — Direct Instagram Login (OAuth)**:
-   - Connect directly without a Facebook Page using **Instagram API with Instagram Login** (`graph.instagram.com`).
-3. **Method 3 — Quick Connect with Access Token**:
-   - Paste an Instagram User Access Token generated from the Meta App Dashboard.
-
-> **Security Note:** Passwords are entered only on Facebook/Instagram's official OAuth login screens and are never stored in WordPress.
-
-## Usage
-
-### Elementor Widgets (Native Support)
-
-Open any page or post in **Elementor**, search for **`9heaven`** (or open the **9heaven Instagram** widget category), and drag & drop:
-- **9heaven Instagram Reels Carousel** *(Reels Only)*
-- **9heaven Instagram Posts Carousel** *(Posts Only)*
-
-Both widgets include dedicated **Content** (header, item limit, aspect ratio, slides per device, autoplay, loop, arrows, dots, captions, lightbox, hover preview) and **Style** (title color, accent color, card border radius) controls with live Elementor preview.
-
-### Separate Shortcodes
-
-| Purpose | Shortcode |
-| --- | --- |
-| **Reels Only Carousel** | `[9heaven_instagram_reels]` |
-| **Posts Only Carousel** | `[9heaven_instagram_posts]` |
-| **Unified Feed (Reels, Posts, or All)** | `[9heaven_instagram_feed type="reels"]` / `type="posts"` / `type="all"` |
-
-#### Optional Shortcode Attributes
-
-Override saved defaults per carousel:
-
-```text
-[9heaven_instagram_reels limit="8" slides_desktop="4" slides_tablet="2" slides_mobile="1" aspect_ratio="9/16" autoplay="1" loop="1" show_arrows="1" show_dots="1" show_caption="1" header_title="Latest Reels"]
-```
-
-```text
-[9heaven_instagram_posts limit="9" slides_desktop="3" slides_tablet="2" slides_mobile="1" aspect_ratio="1/1" autoplay="0" show_arrows="1" show_dots="1" show_caption="1" header_title="Recent Posts"]
-```
-
-### Gutenberg Blocks
-
-In the WordPress Block Editor, search for **9heaven** to insert either:
-- **9heaven Instagram Reels Carousel** *(Reels Only)*
-- **9heaven Instagram Posts Carousel** *(Posts Only)*
+---
 
 ## Directory Structure
 
 ```text
-9heaven-instagram-feed.php          Main plugin file & WordPress header
-uninstall.php                       Cleanup options, transients, and cron on uninstall
-readme.txt                          WordPress plugin directory readme
+9heaven-instagram-feed.php          Main plugin bootstrap & WordPress header
+uninstall.php                       Cleanup options, transients, cache files, and cron
+oauth-relay/                        Stateless Cloudflare Worker for 1-click Meta OAuth
 includes/
-  class-nhif-plugin.php             Plugin bootstrap & lifecycle hooks
-  class-nhif-settings.php           Account, Reels, and Posts settings & sanitizers
-  class-nhif-api.php                Instagram Graph API client, OAuth, pagination & caching
-  class-nhif-admin.php              Tabbed WP Admin settings UI & AJAX endpoints
+  class-nhif-plugin.php             Plugin lifecycle & hooks
+  class-nhif-settings.php           Encrypted settings & sanitizers
+  class-nhif-media-cache.php        Local thumbnail cache in uploads/nhif-cache/
+  class-nhif-api.php                Graph API v23.0 client, relay exchange & stale cache
+  class-nhif-admin.php              1-Click Connect UI, OAuth callbacks & AJAX handlers
   class-nhif-renderer.php           Carousel & Lightbox HTML renderer
-  class-nhif-shortcodes.php         Reels-only, Posts-only, and unified shortcodes
-  class-nhif-blocks.php             Gutenberg blocks for Reels-only & Posts-only
-assets/
-  css/nhif-frontend.css             Frontend carousel & lightbox styles
-  css/nhif-admin.css                WP Admin settings styles
-  js/nhif-carousel.js               Vanilla JS carousel & video/album lightbox
-  js/nhif-admin.js                  WP Admin AJAX & clipboard helpers
-  js/nhif-blocks.js                 Gutenberg block editor scripts
+  class-nhif-shortcodes.php         Reels-only, Posts-only & unified shortcodes
+  class-nhif-blocks.php             Gutenberg blocks
+  class-nhif-elementor.php          Elementor integration loader
+  elementor/                        Elementor Reels & Posts widgets
+assets/                             Vanilla JS & CSS (admin, frontend, blocks)
 ```
 
 ## License
