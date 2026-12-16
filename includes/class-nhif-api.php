@@ -17,11 +17,118 @@ class NHIF_API {
 	const OAUTH_AUTHORIZE_URL  = 'https://www.instagram.com/oauth/authorize';
 	const OAUTH_TOKEN_URL      = 'https://api.instagram.com/oauth/access_token';
 	const GRAPH_BASE_URL       = 'https://graph.instagram.com';
-	const FB_GRAPH_VERSION     = 'v21.0';
-	const FB_OAUTH_DIALOG_URL  = 'https://www.facebook.com/v21.0/dialog/oauth';
-	const FB_GRAPH_BASE_URL    = 'https://graph.facebook.com/v21.0';
+	const FB_GRAPH_VERSION     = 'v23.0';
+	const FB_OAUTH_DIALOG_URL  = 'https://www.facebook.com/v23.0/dialog/oauth';
+	const FB_GRAPH_BASE_URL    = 'https://graph.facebook.com/v23.0';
 	const CACHE_KEY_PREFIX     = 'nhif_media_cache_';
+	const STALE_KEY_PREFIX     = 'nhif_media_stale_';
+	const LOCK_KEY_PREFIX      = 'nhif_media_lock_';
 	const MAX_PAGINATION_PAGES = 5;
+
+	/**
+	 * Resolve configured OAuth Relay URL (wp-config constant > filter > saved setting).
+	 *
+	 * @return string
+	 */
+	public static function get_relay_url() {
+		$url = '';
+		if ( defined( 'NHIF_RELAY_URL' ) && is_string( NHIF_RELAY_URL ) && '' !== trim( NHIF_RELAY_URL ) ) {
+			$url = trim( NHIF_RELAY_URL );
+		} else {
+			$account = NHIF_Settings::get_account();
+			if ( ! empty( $account['relay_url'] ) ) {
+				$url = (string) $account['relay_url'];
+			} elseif ( defined( 'NHIF_DEFAULT_RELAY_URL' ) && is_string( NHIF_DEFAULT_RELAY_URL ) ) {
+				$url = trim( NHIF_DEFAULT_RELAY_URL );
+			}
+		}
+
+		if ( function_exists( 'apply_filters' ) ) {
+			$url = (string) apply_filters( 'nhif_relay_url', $url );
+		}
+
+		return rtrim( $url, '/' );
+	}
+
+	/**
+	 * Build the plugin admin return URL for 1-click relay callbacks.
+	 *
+	 * @return string
+	 */
+	public static function get_relay_redirect_uri() {
+		return admin_url( 'admin.php?page=nhif-settings&nhif_relay=callback' );
+	}
+
+	/**
+	 * Build the 1-click Relay authorization start URL.
+	 *
+	 * @param string $provider 'facebook' or 'instagram'.
+	 * @param string $state    Single-use CSRF state token.
+	 * @return string
+	 */
+	public static function get_relay_connect_url( $provider, $state ) {
+		$relay = self::get_relay_url();
+		if ( '' === $relay ) {
+			return '';
+		}
+		$provider = ( 'instagram' === $provider ) ? 'instagram' : 'facebook';
+
+		return add_query_arg(
+			array(
+				'provider'   => $provider,
+				'return_url' => rawurlencode( self::get_relay_redirect_uri() ),
+				'state'      => rawurlencode( (string) $state ),
+			),
+			$relay . '/connect'
+		);
+	}
+
+	/**
+	 * Exchange a one-time relay ticket server-to-server for Meta account tokens.
+	 *
+	 * @param string $ticket Sealed relay ticket from callback query string.
+	 * @param string $state  Single-use WP state token.
+	 * @return array|WP_Error
+	 */
+	public static function exchange_relay_ticket( $ticket, $state ) {
+		$relay = self::get_relay_url();
+		if ( '' === $relay ) {
+			return new WP_Error( 'nhif_no_relay', __( 'OAuth Relay URL is not configured.', '9heaven-instagram-feed' ) );
+		}
+
+		$response = wp_remote_post(
+			$relay . '/exchange',
+			array(
+				'timeout' => 20,
+				'headers' => array(
+					'Content-Type' => 'application/json',
+					'Accept'       => 'application/json',
+				),
+				'body'    => wp_json_encode(
+					array(
+						'ticket' => (string) $ticket,
+						'state'  => (string) $state,
+					)
+				),
+			)
+		);
+
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+
+		$code = (int) wp_remote_retrieve_response_code( $response );
+		$body = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+
+		if ( $code < 200 || $code >= 300 || empty( $body['ok'] ) || empty( $body['accounts'] ) ) {
+			$msg = isset( $body['error'] )
+				? sanitize_text_field( (string) $body['error'] )
+				: __( 'Failed to verify 1-click OAuth exchange ticket.', '9heaven-instagram-feed' );
+			return new WP_Error( 'nhif_relay_exchange_error', $msg );
+		}
+
+		return $body;
+	}
 
 	/**
 	 * Build the Instagram OAuth redirect URI pointing to the plugin settings page.
@@ -385,12 +492,24 @@ class NHIF_API {
 		}
 
 		$cache_key = self::get_cache_key( $type, $limit );
+		$stale_key = self::get_stale_key( $type, $limit );
+		$lock_key  = self::LOCK_KEY_PREFIX . md5( $cache_key );
+
 		if ( ! $force_refresh ) {
 			$cached = get_transient( $cache_key );
 			if ( false !== $cached && is_array( $cached ) ) {
 				return $cached;
 			}
+			// If another request is already refreshing, serve stale cache instead of piling up API calls.
+			if ( get_transient( $lock_key ) ) {
+				$stale = get_transient( $stale_key );
+				if ( false !== $stale && is_array( $stale ) ) {
+					return $stale;
+				}
+			}
 		}
+
+		set_transient( $lock_key, 1, 30 );
 
 		$fields = 'id,caption,media_type,media_product_type,media_url,thumbnail_url,permalink,timestamp,username,children{id,media_type,media_url,thumbnail_url}';
 		// Request extra items per page when filtering so Reels-only or Posts-only fills quickly.
@@ -419,9 +538,14 @@ class NHIF_API {
 			$response = self::request_get( $next_url );
 
 			if ( is_wp_error( $response ) ) {
-				// Return partial results if we already collected items on earlier pages.
 				if ( ! empty( $collected ) ) {
 					break;
+				}
+				delete_transient( $lock_key );
+				// Serve stale cache on transient Meta API errors so the site never goes blank.
+				$stale = get_transient( $stale_key );
+				if ( false !== $stale && is_array( $stale ) ) {
+					return $stale;
 				}
 				return $response;
 			}
@@ -441,6 +565,21 @@ class NHIF_API {
 					continue;
 				}
 
+				// Cache cover thumbnails locally so expiring Meta CDN URLs never break cards.
+				if ( ! empty( $normalized['display_image'] ) ) {
+					$normalized['display_image'] = NHIF_Media_Cache::cache_image( $normalized['display_image'], $normalized['id'] );
+				}
+				if ( ! empty( $normalized['children'] ) && is_array( $normalized['children'] ) ) {
+					foreach ( $normalized['children'] as $c_idx => $child ) {
+						if ( ! empty( $child['thumbnail_url'] ) ) {
+							$normalized['children'][ $c_idx ]['thumbnail_url'] = NHIF_Media_Cache::cache_image( $child['thumbnail_url'], $normalized['id'] . '_' . $c_idx );
+						}
+						if ( 'VIDEO' !== ( $child['media_type'] ?? '' ) && ! empty( $child['media_url'] ) ) {
+							$normalized['children'][ $c_idx ]['media_url'] = $normalized['children'][ $c_idx ]['thumbnail_url'];
+						}
+					}
+				}
+
 				$collected[] = $normalized;
 				if ( count( $collected ) >= $limit ) {
 					break;
@@ -450,9 +589,16 @@ class NHIF_API {
 			$next_url = isset( $response['paging']['next'] ) ? $response['paging']['next'] : '';
 		}
 
+		delete_transient( $lock_key );
+
 		$cache_duration = max( 300, absint( $account['cache_duration'] ) );
 		set_transient( $cache_key, $collected, $cache_duration );
 		self::track_cache_key( $cache_key );
+
+		if ( ! empty( $collected ) ) {
+			set_transient( $stale_key, $collected, 7 * DAY_IN_SECONDS );
+			self::track_cache_key( $stale_key );
+		}
 
 		return $collected;
 	}
@@ -584,6 +730,19 @@ class NHIF_API {
 	}
 
 	/**
+	 * Build deterministic stale backup transient cache key.
+	 *
+	 * @param string $type  Feed type.
+	 * @param int    $limit Item limit.
+	 * @return string
+	 */
+	private static function get_stale_key( $type, $limit ) {
+		$account = NHIF_Settings::get_account();
+		$hash    = md5( $account['user_id'] . '|' . $type . '|' . $limit );
+		return self::STALE_KEY_PREFIX . $hash;
+	}
+
+	/**
 	 * Keep track of created transient keys so they can be purged cleanly.
 	 *
 	 * @param string $key Transient key.
@@ -600,7 +759,7 @@ class NHIF_API {
 	}
 
 	/**
-	 * Clear all cached Instagram media transients.
+	 * Clear all cached Instagram media transients and local thumbnails.
 	 */
 	public static function clear_cache() {
 		$keys = get_option( 'nhif_cache_keys', array() );
@@ -610,5 +769,8 @@ class NHIF_API {
 			}
 		}
 		delete_option( 'nhif_cache_keys' );
+		if ( class_exists( 'NHIF_Media_Cache' ) ) {
+			NHIF_Media_Cache::clear_all();
+		}
 	}
 }

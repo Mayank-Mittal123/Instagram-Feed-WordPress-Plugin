@@ -54,7 +54,7 @@ class NHIF_Plugin {
 	 */
 	public static function activate() {
 		if ( false === get_option( NHIF_Settings::OPTION_ACCOUNT ) ) {
-			add_option( NHIF_Settings::OPTION_ACCOUNT, NHIF_Settings::get_account_defaults() );
+			add_option( NHIF_Settings::OPTION_ACCOUNT, NHIF_Settings::get_account_defaults(), '', false );
 		}
 		if ( false === get_option( NHIF_Settings::OPTION_REELS ) ) {
 			add_option( NHIF_Settings::OPTION_REELS, NHIF_Settings::get_reels_defaults() );

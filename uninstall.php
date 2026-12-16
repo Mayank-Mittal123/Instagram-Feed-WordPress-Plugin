@@ -9,12 +9,14 @@ if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
 	exit;
 }
 
+require_once __DIR__ . '/includes/class-nhif-media-cache.php';
+
 // Delete plugin options.
 delete_option( 'nhif_account_settings' );
 delete_option( 'nhif_reels_settings' );
 delete_option( 'nhif_posts_settings' );
 
-// Delete tracked media cache transients.
+// Delete tracked media cache transients (normal + stale).
 $nhif_cache_keys = get_option( 'nhif_cache_keys', array() );
 if ( is_array( $nhif_cache_keys ) ) {
 	foreach ( $nhif_cache_keys as $nhif_key ) {
@@ -22,6 +24,9 @@ if ( is_array( $nhif_cache_keys ) ) {
 	}
 }
 delete_option( 'nhif_cache_keys' );
+
+// Delete locally cached Instagram thumbnails.
+NHIF_Media_Cache::clear_all();
 
 // Clear scheduled token refresh cron event.
 $nhif_timestamp = wp_next_scheduled( 'nhif_refresh_token_event' );

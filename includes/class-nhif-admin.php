@@ -17,6 +17,7 @@ class NHIF_Admin {
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'register_menu' ) );
 		add_action( 'admin_init', array( __CLASS__, 'register_settings' ) );
+		add_action( 'admin_init', array( __CLASS__, 'handle_relay_callback' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_oauth_callback' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_fb_oauth_callback' ) );
 		add_action( 'admin_init', array( __CLASS__, 'handle_manual_actions' ) );
@@ -167,7 +168,7 @@ class NHIF_Admin {
 		// Instagram appends "#_" to codes occasionally; strip trailing fragment artifacts.
 		$code = rtrim( $code, '#_' );
 
-		if ( empty( $code ) || ! wp_verify_nonce( $state, 'nhif_oauth_state' ) ) {
+		if ( empty( $code ) || ! self::verify_single_use_state( 'oauth', $state ) ) {
 			self::redirect_with_notice(
 				$redirect_base,
 				'error',
@@ -242,7 +243,7 @@ class NHIF_Admin {
 		$state = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
 		$code  = isset( $_GET['code'] ) ? sanitize_text_field( wp_unslash( $_GET['code'] ) ) : '';
 
-		if ( empty( $code ) || ! wp_verify_nonce( $state, 'nhif_fb_oauth_state' ) ) {
+		if ( empty( $code ) || ! self::verify_single_use_state( 'fb_oauth', $state ) ) {
 			self::redirect_with_notice(
 				$redirect_base,
 				'error',
@@ -327,6 +328,134 @@ class NHIF_Admin {
 	}
 
 	/**
+	 * Handle 1-Click OAuth Relay callback.
+	 */
+	public static function handle_relay_callback() {
+		if ( ! isset( $_GET['page'], $_GET['nhif_relay'] ) ) {
+			return;
+		}
+		if ( 'nhif-settings' !== $_GET['page'] || 'callback' !== $_GET['nhif_relay'] ) {
+			return;
+		}
+		if ( ! current_user_can( 'manage_options' ) ) {
+			return;
+		}
+
+		$redirect_base = admin_url( 'admin.php?page=nhif-settings&tab=account' );
+		$state         = isset( $_GET['state'] ) ? sanitize_text_field( wp_unslash( $_GET['state'] ) ) : '';
+
+		if ( ! empty( $_GET['relay_error'] ) ) {
+			$err_msg = sanitize_text_field( wp_unslash( $_GET['relay_error'] ) );
+			self::verify_single_use_state( 'relay', $state );
+			self::redirect_with_notice( $redirect_base, 'error', $err_msg );
+		}
+
+		$ticket = isset( $_GET['ticket'] ) ? sanitize_text_field( wp_unslash( $_GET['ticket'] ) ) : '';
+		if ( empty( $ticket ) || ! self::verify_single_use_state( 'relay', $state ) ) {
+			self::redirect_with_notice(
+				$redirect_base,
+				'error',
+				__( 'Invalid or expired 1-click connection session. Please click Connect again.', '9heaven-instagram-feed' )
+			);
+		}
+
+		$result = NHIF_API::exchange_relay_ticket( $ticket, $state );
+		if ( is_wp_error( $result ) ) {
+			self::redirect_with_notice( $redirect_base, 'error', $result->get_error_message() );
+		}
+
+		$provider = ( 'instagram' === ( $result['provider'] ?? '' ) ) ? 'instagram' : 'facebook';
+		$accounts = is_array( $result['accounts'] ?? null ) ? $result['accounts'] : array();
+
+		if ( empty( $accounts ) ) {
+			self::redirect_with_notice(
+				$redirect_base,
+				'error',
+				__( 'No Instagram Business or Creator account was returned.', '9heaven-instagram-feed' )
+			);
+		}
+
+		if ( 1 === count( $accounts ) ) {
+			$chosen = $accounts[0];
+			if ( 'facebook' === $provider ) {
+				self::connect_fb_instagram_account( $chosen );
+				self::redirect_with_notice(
+					$redirect_base,
+					'success',
+					sprintf(
+						/* translators: 1: Instagram username, 2: Facebook Page name */
+						__( 'Connected to @%1$s via Facebook Page "%2$s"!', '9heaven-instagram-feed' ),
+						$chosen['username'] ?? '',
+						$chosen['fb_page_name'] ?? ''
+					)
+				);
+			}
+
+			NHIF_Settings::update_account(
+				array(
+					'connection_method' => 'instagram',
+					'fb_page_name'      => '',
+					'access_token'      => (string) ( $chosen['access_token'] ?? '' ),
+					'user_id'           => (string) ( $chosen['ig_user_id'] ?? '' ),
+					'username'          => (string) ( $chosen['username'] ?? '' ),
+					'account_type'      => (string) ( $chosen['account_type'] ?? 'BUSINESS' ),
+					'media_count'       => absint( $chosen['media_count'] ?? 0 ),
+					'token_expires_at'  => time() + absint( $chosen['expires_in'] ?? 5184000 ),
+					'connected_at'      => time(),
+				)
+			);
+			NHIF_API::clear_cache();
+
+			self::redirect_with_notice(
+				$redirect_base,
+				'success',
+				sprintf(
+					/* translators: %s: Instagram username */
+					__( 'Connected to @%s via 1-Click Instagram Connect!', '9heaven-instagram-feed' ),
+					$chosen['username'] ?? ''
+				)
+			);
+		}
+
+		// Multiple Facebook-linked accounts returned — store temporarily for picker.
+		set_transient( 'nhif_fb_pending_accounts_' . get_current_user_id(), $accounts, 10 * MINUTE_IN_SECONDS );
+		self::redirect_with_notice(
+			$redirect_base,
+			'success',
+			__( 'Login succeeded! Please choose which Instagram Business account you want to connect below.', '9heaven-instagram-feed' )
+		);
+	}
+
+	/**
+	 * Generate a single-use CSRF OAuth state token stored in a 10-minute user transient.
+	 *
+	 * @param string $scope Flow scope ('relay', 'oauth', or 'fb_oauth').
+	 * @return string
+	 */
+	private static function generate_single_use_state( $scope ) {
+		$token = wp_generate_password( 32, false, false );
+		set_transient( 'nhif_state_' . $scope . '_' . get_current_user_id(), $token, 10 * MINUTE_IN_SECONDS );
+		return $token;
+	}
+
+	/**
+	 * Verify and immediately consume a single-use OAuth state token.
+	 *
+	 * @param string $scope Flow scope.
+	 * @param string $state Candidate token from query string.
+	 * @return bool
+	 */
+	private static function verify_single_use_state( $scope, $state ) {
+		$key      = 'nhif_state_' . $scope . '_' . get_current_user_id();
+		$expected = get_transient( $key );
+		delete_transient( $key );
+		if ( ! is_string( $expected ) || '' === $expected || '' === $state ) {
+			return false;
+		}
+		return hash_equals( $expected, (string) $state );
+	}
+
+	/**
 	 * Handle manual form submissions on the Account Connection tab.
 	 */
 	public static function handle_manual_actions() {
@@ -337,6 +466,23 @@ class NHIF_Admin {
 		$action        = sanitize_key( wp_unslash( $_POST['nhif_action'] ) );
 		$redirect_base = admin_url( 'admin.php?page=nhif-settings&tab=account' );
 
+		if ( 'save_relay_url' === $action ) {
+			check_admin_referer( 'nhif_save_relay_url_nonce' );
+			$relay_url      = isset( $_POST['nhif_relay_url'] ) ? esc_url_raw( trim( wp_unslash( $_POST['nhif_relay_url'] ) ) ) : '';
+			$cache_duration = isset( $_POST['nhif_cache_duration'] ) ? absint( $_POST['nhif_cache_duration'] ) : 3600;
+			NHIF_Settings::update_account(
+				array(
+					'relay_url'      => rtrim( $relay_url, '/' ),
+					'cache_duration' => $cache_duration,
+				)
+			);
+			self::redirect_with_notice(
+				$redirect_base,
+				'success',
+				__( '1-Click Relay settings saved.', '9heaven-instagram-feed' )
+			);
+		}
+
 		if ( 'save_fb_oauth_app' === $action ) {
 			check_admin_referer( 'nhif_save_fb_oauth_app_nonce' );
 
@@ -344,13 +490,14 @@ class NHIF_Admin {
 			$fb_app_secret  = isset( $_POST['nhif_fb_app_secret'] ) ? sanitize_text_field( trim( wp_unslash( $_POST['nhif_fb_app_secret'] ) ) ) : '';
 			$cache_duration = isset( $_POST['nhif_cache_duration'] ) ? absint( $_POST['nhif_cache_duration'] ) : 3600;
 
-			NHIF_Settings::update_account(
-				array(
-					'fb_app_id'      => $fb_app_id,
-					'fb_app_secret'  => $fb_app_secret,
-					'cache_duration' => $cache_duration,
-				)
+			$update = array(
+				'fb_app_id'      => $fb_app_id,
+				'cache_duration' => $cache_duration,
 			);
+			if ( '' !== $fb_app_secret ) {
+				$update['fb_app_secret'] = $fb_app_secret;
+			}
+			NHIF_Settings::update_account( $update );
 
 			self::redirect_with_notice(
 				$redirect_base,
@@ -449,13 +596,14 @@ class NHIF_Admin {
 			$app_secret     = isset( $_POST['nhif_app_secret'] ) ? sanitize_text_field( trim( wp_unslash( $_POST['nhif_app_secret'] ) ) ) : '';
 			$cache_duration = isset( $_POST['nhif_cache_duration'] ) ? absint( $_POST['nhif_cache_duration'] ) : 3600;
 
-			NHIF_Settings::update_account(
-				array(
-					'app_id'         => $app_id,
-					'app_secret'     => $app_secret,
-					'cache_duration' => $cache_duration,
-				)
+			$update = array(
+				'app_id'         => $app_id,
+				'cache_duration' => $cache_duration,
 			);
+			if ( '' !== $app_secret ) {
+				$update['app_secret'] = $app_secret;
+			}
+			NHIF_Settings::update_account( $update );
 
 			self::redirect_with_notice(
 				$redirect_base,
@@ -699,13 +847,21 @@ class NHIF_Admin {
 	private static function render_account_tab() {
 		$account          = NHIF_Settings::get_account();
 		$is_connected     = NHIF_Settings::is_connected();
+		$relay_url        = NHIF_API::get_relay_url();
+		$relay_state      = self::generate_single_use_state( 'relay' );
+		$relay_fb_url     = $relay_url ? NHIF_API::get_relay_connect_url( 'facebook', $relay_state ) : '';
+		$relay_ig_url     = $relay_url ? NHIF_API::get_relay_connect_url( 'instagram', $relay_state ) : '';
 		$redirect_uri     = NHIF_API::get_redirect_uri();
 		$fb_redirect_uri  = NHIF_API::get_fb_redirect_uri();
-		$oauth_state      = wp_create_nonce( 'nhif_oauth_state' );
-		$fb_oauth_state   = wp_create_nonce( 'nhif_fb_oauth_state' );
+		$oauth_state      = self::generate_single_use_state( 'oauth' );
+		$fb_oauth_state   = self::generate_single_use_state( 'fb_oauth' );
 		$oauth_url        = ! empty( $account['app_id'] ) ? NHIF_API::get_authorize_url( $account['app_id'], $oauth_state ) : '';
 		$fb_oauth_url     = ! empty( $account['fb_app_id'] ) ? NHIF_API::get_fb_authorize_url( $account['fb_app_id'], $fb_oauth_state ) : '';
 		$pending_accounts = get_transient( 'nhif_fb_pending_accounts_' . get_current_user_id() );
+		$fb_secret_mask   = NHIF_Settings::mask_secret( $account['fb_app_secret'] );
+		$ig_secret_mask   = NHIF_Settings::mask_secret( $account['app_secret'] );
+		$token_mask       = NHIF_Settings::mask_secret( $account['access_token'] );
+		$relay_from_const = defined( 'NHIF_RELAY_URL' ) && is_string( NHIF_RELAY_URL ) && '' !== trim( NHIF_RELAY_URL );
 		?>
 		<?php if ( is_array( $pending_accounts ) && ! empty( $pending_accounts ) ) : ?>
 			<div class="nhif-card nhif-account-picker">
@@ -785,11 +941,65 @@ class NHIF_Admin {
 			</div>
 		<?php endif; ?>
 
-		<!-- Method 1: Connect Instagram through Facebook (Recommended) -->
-		<div class="nhif-card">
-			<h2><?php esc_html_e( 'Method 1: Connect Instagram through Facebook (Recommended)', '9heaven-instagram-feed' ); ?></h2>
+		<!-- 1-Click Connect (No Meta Developer Account Required) -->
+		<div class="nhif-card nhif-oneclick-card">
+			<h2><?php esc_html_e( '1-Click Connect (No Meta Developer Account Required)', '9heaven-instagram-feed' ); ?></h2>
 			<p class="description">
-				<?php esc_html_e( 'Just like major Instagram feed plugins, log in with your Facebook account to automatically detect and connect your Instagram Business or Creator account linked to your Facebook Page. Produces a non-expiring Page token.', '9heaven-instagram-feed' ); ?>
+				<?php esc_html_e( 'Log in with your Facebook or Instagram Professional account and authorize access in one click — no API keys, no App IDs, and no redirect URIs to copy.', '9heaven-instagram-feed' ); ?>
+			</p>
+
+			<?php if ( ! empty( $relay_url ) ) : ?>
+				<div class="nhif-oneclick-actions">
+					<a href="<?php echo esc_url( $relay_fb_url ); ?>" class="button button-primary button-hero nhif-fb-btn">
+						<span class="dashicons dashicons-facebook"></span>
+						<?php esc_html_e( 'Continue with Facebook (Recommended)', '9heaven-instagram-feed' ); ?>
+					</a>
+					<a href="<?php echo esc_url( $relay_ig_url ); ?>" class="button button-primary button-hero nhif-oauth-btn">
+						<span class="dashicons dashicons-instagram"></span>
+						<?php esc_html_e( 'Connect with Instagram', '9heaven-instagram-feed' ); ?>
+					</a>
+				</div>
+				<p class="description" style="margin-top:10px;">
+					<?php esc_html_e( 'Requires a free Instagram Business or Creator account.', '9heaven-instagram-feed' ); ?>
+				</p>
+			<?php else : ?>
+				<div class="notice notice-info inline" style="margin:12px 0;">
+					<p>
+						<?php esc_html_e( 'Enter your deployed 9heaven OAuth Relay URL (from oauth-relay/ in this repository) or define NHIF_DEFAULT_RELAY_URL in 9heaven-instagram-feed.php to activate 1-click connect for all sites.', '9heaven-instagram-feed' ); ?>
+					</p>
+				</div>
+			<?php endif; ?>
+
+			<?php if ( ! $relay_from_const ) : ?>
+				<form method="post" style="margin-top:14px;">
+					<?php wp_nonce_field( 'nhif_save_relay_url_nonce' ); ?>
+					<input type="hidden" name="nhif_action" value="save_relay_url" />
+					<table class="form-table">
+						<tr>
+							<th scope="row"><label for="nhif_relay_url"><?php esc_html_e( 'OAuth Relay URL', '9heaven-instagram-feed' ); ?></label></th>
+							<td>
+								<input type="url" id="nhif_relay_url" name="nhif_relay_url" class="regular-text code" value="<?php echo esc_attr( $account['relay_url'] ); ?>" placeholder="https://nhif-instagram-oauth-relay.your-subdomain.workers.dev" />
+							</td>
+						</tr>
+						<tr>
+							<th scope="row"><label for="nhif_cache_duration_relay"><?php esc_html_e( 'Cache Duration', '9heaven-instagram-feed' ); ?></label></th>
+							<td><?php self::render_cache_select( 'nhif_cache_duration_relay', $account['cache_duration'] ); ?></td>
+						</tr>
+					</table>
+					<button type="submit" class="button button-secondary"><?php esc_html_e( 'Save Relay & Cache Settings', '9heaven-instagram-feed' ); ?></button>
+				</form>
+			<?php endif; ?>
+		</div>
+
+		<details class="nhif-advanced-details" <?php echo empty( $relay_url ) ? 'open' : ''; ?>>
+			<summary><?php esc_html_e( 'Advanced: Connect Using Your Own Meta Developer App or Access Token', '9heaven-instagram-feed' ); ?></summary>
+			<div class="nhif-advanced-body">
+
+		<!-- Method 1: Connect Instagram through Facebook (Own App) -->
+		<div class="nhif-card">
+			<h2><?php esc_html_e( 'Custom Facebook App OAuth', '9heaven-instagram-feed' ); ?></h2>
+			<p class="description">
+				<?php esc_html_e( 'Use your own Meta Facebook App to connect an Instagram Business or Creator account linked to your Facebook Page.', '9heaven-instagram-feed' ); ?>
 			</p>
 
 			<ol class="nhif-steps-list">
@@ -816,7 +1026,7 @@ class NHIF_Admin {
 					</tr>
 					<tr>
 						<th scope="row"><label for="nhif_fb_app_secret"><?php esc_html_e( 'Facebook App Secret', '9heaven-instagram-feed' ); ?></label></th>
-						<td><input type="password" id="nhif_fb_app_secret" name="nhif_fb_app_secret" class="regular-text" value="<?php echo esc_attr( $account['fb_app_secret'] ); ?>" autocomplete="off" /></td>
+						<td><input type="password" id="nhif_fb_app_secret" name="nhif_fb_app_secret" class="regular-text" value="" placeholder="<?php echo esc_attr( $fb_secret_mask ? $fb_secret_mask : __( 'Enter App Secret', '9heaven-instagram-feed' ) ); ?>" autocomplete="new-password" /></td>
 					</tr>
 					<tr>
 						<th scope="row"><label for="nhif_cache_duration_fb"><?php esc_html_e( 'Cache Duration', '9heaven-instagram-feed' ); ?></label></th>
@@ -838,9 +1048,9 @@ class NHIF_Admin {
 		<div class="nhif-grid-2">
 			<!-- Method 2: Login with Instagram Account (Direct Instagram OAuth) -->
 			<div class="nhif-card">
-				<h2><?php esc_html_e( 'Method 2: Login with Instagram Account (OAuth)', '9heaven-instagram-feed' ); ?></h2>
+				<h2><?php esc_html_e( 'Custom Instagram App OAuth', '9heaven-instagram-feed' ); ?></h2>
 				<p class="description">
-					<?php esc_html_e( 'Connect directly with your Instagram Professional account without a Facebook Page using Instagram Login OAuth.', '9heaven-instagram-feed' ); ?>
+					<?php esc_html_e( 'Connect directly with your Instagram Professional account without a Facebook Page using your own Instagram App.', '9heaven-instagram-feed' ); ?>
 				</p>
 
 				<div class="nhif-copy-box">
@@ -861,7 +1071,7 @@ class NHIF_Admin {
 						</tr>
 						<tr>
 							<th scope="row"><label for="nhif_app_secret"><?php esc_html_e( 'Instagram App Secret', '9heaven-instagram-feed' ); ?></label></th>
-							<td><input type="password" id="nhif_app_secret" name="nhif_app_secret" class="regular-text" value="<?php echo esc_attr( $account['app_secret'] ); ?>" autocomplete="off" /></td>
+							<td><input type="password" id="nhif_app_secret" name="nhif_app_secret" class="regular-text" value="" placeholder="<?php echo esc_attr( $ig_secret_mask ? $ig_secret_mask : __( 'Enter App Secret', '9heaven-instagram-feed' ) ); ?>" autocomplete="new-password" /></td>
 						</tr>
 					</table>
 					<p class="submit">
@@ -878,7 +1088,7 @@ class NHIF_Admin {
 
 			<!-- Method 3: Quick Connect with Access Token -->
 			<div class="nhif-card">
-				<h2><?php esc_html_e( 'Method 3: Quick Connect with Access Token', '9heaven-instagram-feed' ); ?></h2>
+				<h2><?php esc_html_e( 'Manual Access Token', '9heaven-instagram-feed' ); ?></h2>
 				<p class="description">
 					<?php esc_html_e( 'Already generated an Instagram User Access Token in your Meta Developer App? Paste it below to connect immediately.', '9heaven-instagram-feed' ); ?>
 				</p>
@@ -889,8 +1099,8 @@ class NHIF_Admin {
 						<tr>
 							<th scope="row"><label for="nhif_access_token"><?php esc_html_e( 'Instagram Access Token', '9heaven-instagram-feed' ); ?></label></th>
 							<td>
-								<input type="password" id="nhif_access_token" name="nhif_access_token" class="large-text" value="<?php echo esc_attr( $account['access_token'] ); ?>" placeholder="IGAA..." autocomplete="off" />
-								<p class="description"><?php esc_html_e( 'Stored securely in WordPress options and refreshed automatically before expiry.', '9heaven-instagram-feed' ); ?></p>
+								<input type="password" id="nhif_access_token" name="nhif_access_token" class="large-text" value="" placeholder="<?php echo esc_attr( $token_mask ? $token_mask : 'IGAA...' ); ?>" autocomplete="new-password" />
+								<p class="description"><?php esc_html_e( 'Encrypted at rest in WordPress options and refreshed automatically before expiry.', '9heaven-instagram-feed' ); ?></p>
 							</td>
 						</tr>
 						<tr>
@@ -904,6 +1114,8 @@ class NHIF_Admin {
 				</form>
 			</div>
 		</div>
+			</div>
+		</details>
 		<?php
 	}
 

@@ -1,0 +1,13 @@
+name = "nhif-instagram-oauth-relay"
+main = "src/worker.js"
+compatibility_date = "2025-01-01"
+
+# Required Cloudflare Worker secrets (set via `npx wrangler secret put <NAME>`):
+# - RELAY_SECRET   (random 32+ char string used to seal state & one-time tickets)
+# - IG_APP_ID      (Meta Instagram Login App ID)
+# - IG_APP_SECRET  (Meta Instagram Login App Secret)
+# - FB_APP_ID      (Meta Facebook Login App ID)
+# - FB_APP_SECRET  (Meta Facebook Login App Secret)
+
+[vars]
+FB_GRAPH_VERSION = "v23.0"

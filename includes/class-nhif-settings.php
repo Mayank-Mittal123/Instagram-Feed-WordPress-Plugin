@@ -14,6 +14,7 @@ class NHIF_Settings {
 	const OPTION_ACCOUNT = 'nhif_account_settings';
 	const OPTION_REELS   = 'nhif_reels_settings';
 	const OPTION_POSTS   = 'nhif_posts_settings';
+	const SECRET_KEYS    = array( 'fb_app_secret', 'app_secret', 'access_token' );
 
 	/**
 	 * Default account & API settings.
@@ -23,6 +24,7 @@ class NHIF_Settings {
 	public static function get_account_defaults() {
 		return array(
 			'connection_method'   => 'facebook', // 'facebook' or 'instagram'.
+			'relay_url'           => '',
 			'fb_app_id'           => '',
 			'fb_app_secret'       => '',
 			'fb_page_name'        => '',
@@ -95,7 +97,7 @@ class NHIF_Settings {
 	}
 
 	/**
-	 * Retrieve account settings merged with defaults.
+	 * Retrieve account settings merged with defaults (decrypting secrets transparently).
 	 *
 	 * @return array
 	 */
@@ -104,19 +106,36 @@ class NHIF_Settings {
 		if ( ! is_array( $saved ) ) {
 			$saved = array();
 		}
-		return wp_parse_args( $saved, self::get_account_defaults() );
+		$parsed = wp_parse_args( $saved, self::get_account_defaults() );
+
+		foreach ( self::SECRET_KEYS as $key ) {
+			if ( ! empty( $parsed[ $key ] ) ) {
+				$parsed[ $key ] = self::decrypt_secret( (string) $parsed[ $key ] );
+			}
+		}
+
+		return $parsed;
 	}
 
 	/**
-	 * Update account settings.
+	 * Update account settings (encrypting secrets at rest and disabling autoload).
 	 *
 	 * @param array $data Partial or full account settings.
 	 * @return bool
 	 */
 	public static function update_account( $data ) {
-		$current = self::get_account();
-		$merged  = array_merge( $current, $data );
-		return update_option( self::OPTION_ACCOUNT, self::sanitize_account( $merged ) );
+		$current   = self::get_account();
+		$merged    = array_merge( $current, is_array( $data ) ? $data : array() );
+		$sanitized = self::sanitize_account( $merged, $current );
+
+		foreach ( self::SECRET_KEYS as $key ) {
+			if ( ! empty( $sanitized[ $key ] ) ) {
+				$sanitized[ $key ] = self::encrypt_secret( (string) $sanitized[ $key ] );
+			}
+		}
+
+		// Store with autoload = false so tokens/secrets are not loaded on every frontend request.
+		return update_option( self::OPTION_ACCOUNT, $sanitized, false );
 	}
 
 	/**
@@ -148,13 +167,15 @@ class NHIF_Settings {
 	/**
 	 * Sanitize account settings.
 	 *
-	 * @param array $input Raw input.
+	 * @param array      $input   Raw input.
+	 * @param array|null $current Optional decrypted current account values.
 	 * @return array
 	 */
-	public static function sanitize_account( $input ) {
-		$defaults = self::get_account_defaults();
-		$input    = is_array( $input ) ? $input : array();
-		$current  = self::get_account();
+	public static function sanitize_account( $input, $current = null ) {
+		$input = is_array( $input ) ? $input : array();
+		if ( null === $current ) {
+			$current = self::get_account();
+		}
 
 		$cache_duration = isset( $input['cache_duration'] ) ? absint( $input['cache_duration'] ) : $current['cache_duration'];
 		if ( $cache_duration < 300 ) {
@@ -165,23 +186,132 @@ class NHIF_Settings {
 			? $input['connection_method']
 			: $current['connection_method'];
 
+		$relay_url = isset( $input['relay_url'] ) ? esc_url_raw( trim( (string) $input['relay_url'] ) ) : $current['relay_url'];
+		$relay_url = rtrim( $relay_url, '/' );
+
 		return array(
 			'connection_method'   => $method,
-			'fb_app_id'           => isset( $input['fb_app_id'] ) ? sanitize_text_field( trim( $input['fb_app_id'] ) ) : $current['fb_app_id'],
-			'fb_app_secret'       => isset( $input['fb_app_secret'] ) ? sanitize_text_field( trim( $input['fb_app_secret'] ) ) : $current['fb_app_secret'],
-			'fb_page_name'        => isset( $input['fb_page_name'] ) ? sanitize_text_field( $input['fb_page_name'] ) : $current['fb_page_name'],
-			'app_id'              => isset( $input['app_id'] ) ? sanitize_text_field( trim( $input['app_id'] ) ) : $current['app_id'],
-			'app_secret'          => isset( $input['app_secret'] ) ? sanitize_text_field( trim( $input['app_secret'] ) ) : $current['app_secret'],
-			'access_token'        => isset( $input['access_token'] ) ? sanitize_text_field( trim( $input['access_token'] ) ) : $current['access_token'],
-			'user_id'             => isset( $input['user_id'] ) ? sanitize_text_field( $input['user_id'] ) : $current['user_id'],
-			'username'            => isset( $input['username'] ) ? sanitize_text_field( $input['username'] ) : $current['username'],
-			'profile_picture_url' => isset( $input['profile_picture_url'] ) ? esc_url_raw( $input['profile_picture_url'] ) : $current['profile_picture_url'],
-			'account_type'        => isset( $input['account_type'] ) ? sanitize_text_field( $input['account_type'] ) : $current['account_type'],
+			'relay_url'           => $relay_url,
+			'fb_app_id'           => isset( $input['fb_app_id'] ) ? sanitize_text_field( trim( (string) $input['fb_app_id'] ) ) : $current['fb_app_id'],
+			'fb_app_secret'       => self::resolve_secret_input( $input, 'fb_app_secret', $current ),
+			'fb_page_name'        => isset( $input['fb_page_name'] ) ? sanitize_text_field( (string) $input['fb_page_name'] ) : $current['fb_page_name'],
+			'app_id'              => isset( $input['app_id'] ) ? sanitize_text_field( trim( (string) $input['app_id'] ) ) : $current['app_id'],
+			'app_secret'          => self::resolve_secret_input( $input, 'app_secret', $current ),
+			'access_token'        => self::resolve_secret_input( $input, 'access_token', $current ),
+			'user_id'             => isset( $input['user_id'] ) ? sanitize_text_field( (string) $input['user_id'] ) : $current['user_id'],
+			'username'            => isset( $input['username'] ) ? sanitize_text_field( (string) $input['username'] ) : $current['username'],
+			'profile_picture_url' => isset( $input['profile_picture_url'] ) ? esc_url_raw( (string) $input['profile_picture_url'] ) : $current['profile_picture_url'],
+			'account_type'        => isset( $input['account_type'] ) ? sanitize_text_field( (string) $input['account_type'] ) : $current['account_type'],
 			'media_count'         => isset( $input['media_count'] ) ? absint( $input['media_count'] ) : $current['media_count'],
 			'token_expires_at'    => isset( $input['token_expires_at'] ) ? absint( $input['token_expires_at'] ) : $current['token_expires_at'],
 			'cache_duration'      => $cache_duration,
-			'connected_at'        => isset( $input['connected_at'] ) ? absint( $input['connected_at'] ) : $defaults['connected_at'],
+			'connected_at'        => isset( $input['connected_at'] ) ? absint( $input['connected_at'] ) : $current['connected_at'],
 		);
+	}
+
+	/**
+	 * Preserve existing secret when incoming form input is masked (••••), otherwise sanitize.
+	 *
+	 * @param array  $input   Incoming payload.
+	 * @param string $key     Secret key name.
+	 * @param array  $current Decrypted current settings.
+	 * @return string
+	 */
+	private static function resolve_secret_input( $input, $key, $current ) {
+		if ( ! array_key_exists( $key, $input ) ) {
+			return (string) ( $current[ $key ] ?? '' );
+		}
+		$val = sanitize_text_field( trim( (string) $input[ $key ] ) );
+		if ( '' !== $val && false !== strpos( $val, '••••' ) ) {
+			return (string) ( $current[ $key ] ?? '' );
+		}
+		return $val;
+	}
+
+	/**
+	 * Encrypt a secret using AES-256-CBC keyed by wp_salt('auth').
+	 *
+	 * @param string $plain Plaintext secret.
+	 * @return string
+	 */
+	public static function encrypt_secret( $plain ) {
+		$plain = (string) $plain;
+		if ( '' === $plain ) {
+			return '';
+		}
+		if ( 0 === strpos( $plain, 'enc:' ) || 0 === strpos( $plain, 'b64:' ) ) {
+			return $plain;
+		}
+		if ( ! function_exists( 'openssl_encrypt' ) ) {
+			return 'b64:' . base64_encode( $plain );
+		}
+		$key = hash( 'sha256', self::secret_salt(), true );
+		$iv  = random_bytes( 16 );
+		$enc = openssl_encrypt( $plain, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv );
+		if ( false === $enc ) {
+			return 'b64:' . base64_encode( $plain );
+		}
+		return 'enc:' . base64_encode( $iv . $enc );
+	}
+
+	/**
+	 * Decrypt a stored secret (transparently returns legacy plaintext values).
+	 *
+	 * @param string $stored Stored secret value.
+	 * @return string
+	 */
+	public static function decrypt_secret( $stored ) {
+		$stored = (string) $stored;
+		if ( '' === $stored ) {
+			return '';
+		}
+		if ( 0 === strpos( $stored, 'b64:' ) ) {
+			$dec = base64_decode( substr( $stored, 4 ), true );
+			return false === $dec ? '' : $dec;
+		}
+		if ( 0 === strpos( $stored, 'enc:' ) && function_exists( 'openssl_decrypt' ) ) {
+			$raw = base64_decode( substr( $stored, 4 ), true );
+			if ( false === $raw || strlen( $raw ) <= 16 ) {
+				return '';
+			}
+			$iv  = substr( $raw, 0, 16 );
+			$enc = substr( $raw, 16 );
+			$key = hash( 'sha256', self::secret_salt(), true );
+			$dec = openssl_decrypt( $enc, 'aes-256-cbc', $key, OPENSSL_RAW_DATA, $iv );
+			return false === $dec ? '' : $dec;
+		}
+		// Legacy v1.0.0 unencrypted value.
+		return $stored;
+	}
+
+	/**
+	 * Mask a secret for safe admin placeholder display.
+	 *
+	 * @param string $secret Plaintext secret.
+	 * @return string
+	 */
+	public static function mask_secret( $secret ) {
+		$secret = (string) $secret;
+		$len    = strlen( $secret );
+		if ( 0 === $len ) {
+			return '';
+		}
+		if ( $len <= 8 ) {
+			return str_repeat( '•', $len );
+		}
+		return substr( $secret, 0, 4 ) . '••••••••' . substr( $secret, -4 );
+	}
+
+	/**
+	 * Resolve site-specific encryption salt.
+	 *
+	 * @return string
+	 */
+	private static function secret_salt() {
+		if ( function_exists( 'wp_salt' ) ) {
+			return (string) wp_salt( 'auth' );
+		}
+		return defined( 'AUTH_KEY' ) ? (string) AUTH_KEY : 'nhif-fallback-auth-salt';
 	}
 
 	/**

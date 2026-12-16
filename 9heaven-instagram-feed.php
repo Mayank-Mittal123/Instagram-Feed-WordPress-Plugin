@@ -3,7 +3,7 @@
  * Plugin Name:       9heaven-instagram feed
  * Plugin URI:        https://github.com/Mayank-Mittal123/Instagram-Feed-WordPress-Plugin
  * Description:       Integrate your Instagram account with WordPress and display Instagram Reels and Posts in responsive carousels with separate Reels-only and Posts-only options.
- * Version:           1.0.0
+ * Version:           1.1.0
  * Requires at least: 5.8
  * Requires PHP:      7.4
  * Author:            9heaven
@@ -17,13 +17,17 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'NHIF_VERSION', '1.0.0' );
+define( 'NHIF_VERSION', '1.1.0' );
 define( 'NHIF_PLUGIN_FILE', __FILE__ );
 define( 'NHIF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );
 define( 'NHIF_PLUGIN_URL', plugin_dir_url( __FILE__ ) );
 define( 'NHIF_PLUGIN_BASENAME', plugin_basename( __FILE__ ) );
+if ( ! defined( 'NHIF_DEFAULT_RELAY_URL' ) ) {
+	define( 'NHIF_DEFAULT_RELAY_URL', '' );
+}
 
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-settings.php';
+require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-media-cache.php';
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-api.php';
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-renderer.php';
 require_once NHIF_PLUGIN_DIR . 'includes/class-nhif-shortcodes.php';

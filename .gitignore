@@ -5,3 +5,6 @@ Thumbs.db
 .vscode/
 node_modules/
 vendor/
+dist/
+.wrangler/
+.dev.vars
