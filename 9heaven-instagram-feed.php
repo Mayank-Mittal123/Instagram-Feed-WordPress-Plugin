@@ -17,6 +17,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Guard against duplicate plugin installations (e.g. old folder still active alongside v1.1.0).
+if ( defined( 'NHIF_VERSION' ) || function_exists( 'nhif_init' ) ) {
+	return;
+}
+
 define( 'NHIF_VERSION', '1.1.0' );
 define( 'NHIF_PLUGIN_FILE', __FILE__ );
 define( 'NHIF_PLUGIN_DIR', plugin_dir_path( __FILE__ ) );

@@ -950,13 +950,13 @@ class NHIF_Admin {
 
 			<?php if ( ! empty( $relay_url ) ) : ?>
 				<div class="nhif-oneclick-actions">
-					<a href="<?php echo esc_url( $relay_fb_url ); ?>" class="button button-primary button-hero nhif-fb-btn">
-						<span class="dashicons dashicons-facebook"></span>
-						<?php esc_html_e( 'Continue with Facebook (Recommended)', '9heaven-instagram-feed' ); ?>
-					</a>
 					<a href="<?php echo esc_url( $relay_ig_url ); ?>" class="button button-primary button-hero nhif-oauth-btn">
 						<span class="dashicons dashicons-instagram"></span>
-						<?php esc_html_e( 'Connect with Instagram', '9heaven-instagram-feed' ); ?>
+						<?php esc_html_e( 'Connect with Instagram (Recommended)', '9heaven-instagram-feed' ); ?>
+					</a>
+					<a href="<?php echo esc_url( $relay_fb_url ); ?>" class="button button-secondary button-hero nhif-fb-btn">
+						<span class="dashicons dashicons-facebook"></span>
+						<?php esc_html_e( 'Continue with Facebook', '9heaven-instagram-feed' ); ?>
 					</a>
 				</div>
 				<p class="description" style="margin-top:10px;">

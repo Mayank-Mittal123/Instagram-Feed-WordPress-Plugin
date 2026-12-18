@@ -136,9 +136,15 @@ async function exchangeInstagramCode(code, redirectUri, env) {
     body: form.toString(),
   });
 
-  let accessToken = shortData.access_token;
+  // Instagram Login API can return either a flat object or { data: [{ access_token, user_id }] }.
+  const tokenEntry = Array.isArray(shortData?.data) ? shortData.data[0] : shortData;
+  if (!tokenEntry?.access_token) {
+    throw new Error('Instagram did not return an access token.');
+  }
+
+  let accessToken = tokenEntry.access_token;
   let expiresIn = 3600;
-  let userId = String(shortData.user_id || '');
+  let userId = String(tokenEntry.user_id || '');
 
   // Upgrade to 60-day long-lived token.
   const longUrl = new URL('https://graph.instagram.com/access_token');
@@ -337,6 +343,10 @@ export default {
         ok: true,
         service: 'nhif-oauth-relay',
         providers: ['instagram', 'facebook'],
+        configured: {
+          instagram: Boolean(env.IG_APP_ID && env.IG_APP_SECRET),
+          facebook: Boolean(env.FB_APP_ID && env.FB_APP_SECRET),
+        },
       });
     }
 

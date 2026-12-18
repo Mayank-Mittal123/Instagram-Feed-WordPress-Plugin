@@ -36,6 +36,7 @@ test('GET /health returns ok', async () => {
   const json = await res.json();
   assert.equal(json.ok, true);
   assert.deepEqual(json.providers, ['instagram', 'facebook']);
+  assert.deepEqual(json.configured, { instagram: true, facebook: true });
 });
 
 test('GET /connect redirects to Facebook and Instagram OAuth URLs with sealed state', async () => {
